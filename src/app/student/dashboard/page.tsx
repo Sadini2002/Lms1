@@ -16,6 +16,7 @@ export default function StudentDashboard() {
   const router = useRouter();
 
   const [student, setStudent] = useState<Student | null>(null);
+  const [enrolledCount, setEnrolledCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -36,6 +37,15 @@ export default function StudentDashboard() {
         }
 
         setStudent(data.user);
+
+        const coursesRes = await fetch("/api/student/courses", {
+          cache: "no-store",
+        });
+
+        if (coursesRes.ok) {
+          const coursesData = await coursesRes.json();
+          setEnrolledCount(coursesData.stats?.enrolledCount ?? 0);
+        }
       } catch {
         router.replace("/login");
       } finally {
@@ -115,7 +125,7 @@ export default function StudentDashboard() {
             </h3>
 
             <p className="mt-3 text-3xl font-bold text-blue-600">
-              0
+              {enrolledCount}
             </p>
 
             <p className="mt-2 text-sm text-gray-500">
