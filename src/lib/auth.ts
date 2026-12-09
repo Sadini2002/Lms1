@@ -1,6 +1,7 @@
 
 import { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
+import { prisma } from "@/lib/prisma";
 
 const secret = process.env.JWT_SECRET;
 
@@ -60,4 +61,36 @@ export function hasRole(
   allowedRoles: AuthUser["role"][]
 ): boolean {
   return allowedRoles.includes(user.role);
+}
+
+// Verify authenticated user is active in the database and has an allowed role
+export async function requireActiveRole(
+  request: NextRequest,
+  allowedRoles: AuthUser["role"][]
+) {
+  const currentUser = await getCurrentUser(request);
+
+  if (!currentUser) {
+    return null;
+  }
+
+  const dbUser = await prisma.user.findUnique({
+    where: { id: currentUser.id },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      status: true,
+    },
+  });
+
+  if (
+    !dbUser ||
+    dbUser.status !== "ACTIVE" ||
+    !allowedRoles.includes(dbUser.role)
+  ) {
+    return null;
+  }
+
+  return dbUser;
 }
