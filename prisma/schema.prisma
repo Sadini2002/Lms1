@@ -1,0 +1,290 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =====================================
+// 1. ENUMS
+// =====================================
+
+enum Role {
+  STUDENT
+  LECTURER
+  ADMIN
+}
+
+enum Status {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum CourseStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum EnrollmentStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum VideoStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum QuestionType {
+  MCQ
+  WRITTEN
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  MARKED
+  PUBLISHED
+}
+
+enum ReleaseRule {
+  IMMEDIATE_MCQ
+  AFTER_MANUAL_MARKING
+}
+
+// =====================================
+// 2. USER MODEL
+// =====================================
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(STUDENT)
+  status       Status   @default(ACTIVE)
+  createdAt    DateTime @default(now())
+
+  profile            Profile?
+  lecturerCourses    Course[]     @relation("LecturerCourses")
+  studentEnrollments Enrollment[] @relation("StudentEnrollments")
+  studentAttempts    Attempt[]    @relation("StudentAttempts")
+  auditLogs          AuditLog[]   @relation("AuditActor")
+}
+
+// =====================================
+// 3. PROFILE MODEL
+// =====================================
+
+model Profile {
+  userId    String  @id
+  fullName  String
+  phone     String?
+  avatarUrl String?
+  bio       String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// =====================================
+// 4. COURSE MODEL
+// =====================================
+
+model Course {
+  id          String       @id @default(cuid())
+  lecturerId  String
+  title       String
+  description String?
+  status      CourseStatus @default(DRAFT)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  lecturer    User         @relation("LecturerCourses", fields: [lecturerId], references: [id])
+  enrollments Enrollment[]
+  lessons     Lesson[]
+  exams       Exam[]
+}
+
+// =====================================
+// 5. ENROLLMENT MODEL
+// =====================================
+
+model Enrollment {
+  id        String           @id @default(cuid())
+  courseId  String
+  studentId String
+  status    EnrollmentStatus @default(REQUESTED)
+  createdAt DateTime         @default(now())
+
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student User   @relation("StudentEnrollments", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, studentId])
+}
+
+// =====================================
+// 6. LESSON MODEL
+// =====================================
+
+model Lesson {
+  id          String      @id @default(cuid())
+  courseId    String
+  title       String
+  position    Int
+  videoId     String?
+  videoStatus VideoStatus @default(PENDING)
+  createdAt   DateTime    @default(now())
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  files  File[]
+
+  @@unique([courseId, position])
+}
+
+// =====================================
+// 7. FILE MODEL
+// =====================================
+
+model File {
+  id         String   @id @default(cuid())
+  lessonId   String
+  name       String
+  storageKey String   @unique
+  size       Int
+  mimeType   String
+  createdAt  DateTime @default(now())
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+}
+
+// =====================================
+// 8. EXAM MODEL
+// =====================================
+
+model Exam {
+  id              String      @id @default(cuid())
+  courseId        String
+  title           String
+  timeLimitMin    Int
+  attemptsAllowed Int         @default(1)
+  opensAt         DateTime?
+  closesAt        DateTime?
+  shuffle         Boolean     @default(false)
+  releaseRule     ReleaseRule @default(AFTER_MANUAL_MARKING)
+  status          ExamStatus  @default(DRAFT)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  course    Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions Question[]
+  attempts  Attempt[]
+}
+
+// =====================================
+// 9. QUESTION MODEL
+// =====================================
+
+model Question {
+  id           String       @id @default(cuid())
+  examId       String
+  type         QuestionType
+  text         String
+  marks        Float
+  markingGuide String?
+  position     Int
+
+  exam           Exam            @relation(fields: [examId], references: [id], onDelete: Cascade)
+  answerChoices  AnswerChoice[]
+  attemptAnswers AttemptAnswer[]
+
+  @@unique([examId, position])
+}
+
+// =====================================
+// 10. ANSWER CHOICE MODEL
+// =====================================
+
+model AnswerChoice {
+  id         String  @id @default(cuid())
+  questionId String
+  text       String
+  isCorrect  Boolean @default(false)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  attemptAnswers AttemptAnswer[]
+}
+
+// =====================================
+// 11. ATTEMPT MODEL
+// =====================================
+
+model Attempt {
+  id          String        @id @default(cuid())
+  examId      String
+  studentId   String
+  startedAt   DateTime      @default(now())
+  deadlineAt  DateTime
+  submittedAt DateTime?
+  status      AttemptStatus @default(IN_PROGRESS)
+  totalMarks  Float?
+
+  exam    Exam            @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student User            @relation("StudentAttempts", fields: [studentId], references: [id], onDelete: Cascade)
+  answers AttemptAnswer[]
+
+  @@index([examId, studentId])
+}
+
+// =====================================
+// 12. ATTEMPT ANSWER MODEL
+// =====================================
+
+model AttemptAnswer {
+  id         String  @id @default(cuid())
+  attemptId  String
+  questionId String
+  choiceId   String?
+  textAnswer String?
+  marks      Float?
+  feedback   String?
+
+  attempt  Attempt       @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  choice   AnswerChoice? @relation(fields: [choiceId], references: [id], onDelete: SetNull)
+
+  @@unique([attemptId, questionId])
+}
+
+// =====================================
+// 13. AUDIT LOG MODEL
+// =====================================
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  oldValue  Json?
+  newValue  Json?
+  reason    String?
+  createdAt DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([actorId])
+}
