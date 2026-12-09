@@ -115,9 +115,13 @@ export async function POST(request: NextRequest) {
     );
 
     // 10. Store token in secure HTTP-only cookie
+    const isHttps =
+      request.nextUrl.protocol === "https:" ||
+      request.headers.get("x-forwarded-proto") === "https";
+
     response.cookies.set("loginToken", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttps,
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24,

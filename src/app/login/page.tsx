@@ -41,15 +41,14 @@ export default function LoginPage() {
       }
 
       // Redirect based on user role
-      if (data.user.role === "ADMIN") {
-        router.push("/admin/dashboard");
-      } else if (data.user.role === "LECTURER") {
-        router.push("/lecturer/dashboard");
-      } else {
-        router.push("/student/dashboard");
-      }
+      const target =
+        data.user.role === "ADMIN"
+          ? "/admin/dashboard"
+          : data.user.role === "LECTURER"
+            ? "/lecturer/dashboard"
+            : "/student/dashboard";
 
-      router.refresh();
+      router.replace(target);
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
