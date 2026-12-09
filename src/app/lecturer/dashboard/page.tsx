@@ -16,9 +16,14 @@ export default function LecturerDashboard() {
   const router = useRouter();
 
   const [lecturer, setLecturer] = useState<Lecturer | null>(null);
+  const [stats, setStats] = useState({
+    totalCourses: 0,
+    totalApprovedStudents: 0,
+    totalExams: 0,
+  });
   const [loading, setLoading] = useState(true);
 
-  // Get logged-in lecturer information
+  // Get logged-in lecturer information and course statistics
   useEffect(() => {
     async function loadLecturer() {
       try {
@@ -37,6 +42,22 @@ export default function LecturerDashboard() {
         }
 
         setLecturer(data.user);
+
+        const coursesRes = await fetch("/api/lecturer/courses", {
+          cache: "no-store",
+        });
+
+        if (coursesRes.ok) {
+          const coursesData = await coursesRes.json();
+          if (coursesData.stats) {
+            setStats({
+              totalCourses: coursesData.stats.totalCourses ?? 0,
+              totalApprovedStudents:
+                coursesData.stats.totalApprovedStudents ?? 0,
+              totalExams: coursesData.stats.totalExams ?? 0,
+            });
+          }
+        }
       } catch (error) {
         console.error("Lecturer loading error:", error);
         router.replace("/login");
@@ -117,7 +138,7 @@ export default function LecturerDashboard() {
             </h3>
 
             <p className="mt-3 text-3xl font-bold text-blue-600">
-              0
+              {stats.totalCourses}
             </p>
 
             <p className="mt-2 text-sm text-gray-500">
@@ -131,7 +152,7 @@ export default function LecturerDashboard() {
             </h3>
 
             <p className="mt-3 text-3xl font-bold text-green-600">
-              0
+              {stats.totalApprovedStudents}
             </p>
 
             <p className="mt-2 text-sm text-gray-500">
@@ -145,7 +166,7 @@ export default function LecturerDashboard() {
             </h3>
 
             <p className="mt-3 text-3xl font-bold text-orange-500">
-              0
+              {stats.totalExams}
             </p>
 
             <p className="mt-2 text-sm text-gray-500">
