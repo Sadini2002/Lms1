@@ -16,9 +16,15 @@ export default function AdminDashboard() {
   const router = useRouter();
 
   const [admin, setAdmin] = useState<Admin | null>(null);
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    totalStudents: 0,
+    totalLecturers: 0,
+    pendingApprovals: 0,
+  });
   const [loading, setLoading] = useState(true);
 
-  // Get logged-in administrator
+  // Get logged-in administrator and dashboard statistics
   useEffect(() => {
     async function loadAdmin() {
       try {
@@ -37,6 +43,22 @@ export default function AdminDashboard() {
         }
 
         setAdmin(data.user);
+
+        const statsRes = await fetch("/api/admin/stats", {
+          cache: "no-store",
+        });
+
+        if (statsRes.ok) {
+          const statsData = await statsRes.json();
+          if (statsData.stats) {
+            setStats({
+              totalUsers: statsData.stats.totalUsers ?? 0,
+              totalStudents: statsData.stats.totalStudents ?? 0,
+              totalLecturers: statsData.stats.totalLecturers ?? 0,
+              pendingApprovals: statsData.stats.pendingApprovals ?? 0,
+            });
+          }
+        }
       } catch (error) {
         console.error("Admin loading error:", error);
         router.replace("/login");
@@ -124,7 +146,7 @@ export default function AdminDashboard() {
             </h3>
 
             <p className="mt-3 text-3xl font-bold text-blue-600">
-              --
+              {stats.totalUsers}
             </p>
 
             <p className="mt-2 text-sm text-gray-500">
@@ -138,7 +160,7 @@ export default function AdminDashboard() {
             </h3>
 
             <p className="mt-3 text-3xl font-bold text-green-600">
-              --
+              {stats.totalStudents}
             </p>
 
             <p className="mt-2 text-sm text-gray-500">
@@ -152,7 +174,7 @@ export default function AdminDashboard() {
             </h3>
 
             <p className="mt-3 text-3xl font-bold text-purple-600">
-              --
+              {stats.totalLecturers}
             </p>
 
             <p className="mt-2 text-sm text-gray-500">
@@ -166,7 +188,7 @@ export default function AdminDashboard() {
             </h3>
 
             <p className="mt-3 text-3xl font-bold text-orange-500">
-              --
+              {stats.pendingApprovals}
             </p>
 
             <p className="mt-2 text-sm text-gray-500">
