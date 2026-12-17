@@ -16,6 +16,8 @@ export default function RegisterPage() {
     role: "STUDENT",
   });
 
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -32,6 +34,38 @@ export default function RegisterPage() {
       ...previous,
       [name]: value,
     }));
+  }
+
+  async function handleAvatarChange(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setUploadingAvatar(true);
+      setError("");
+
+      const uploadData = new FormData();
+      uploadData.append("file", file);
+
+      const response = await fetch("/api/uploads/avatar", {
+        method: "POST",
+        body: uploadData,
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.message || "Failed to upload profile picture.");
+        return;
+      }
+
+      setAvatarUrl(data.avatarUrl);
+    } catch {
+      setError("Failed to upload profile picture.");
+    } finally {
+      setUploadingAvatar(false);
+    }
   }
 
   // Submit registration form
@@ -56,7 +90,10 @@ export default function RegisterPage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          avatarUrl,
+        }),
       });
 
       const data = await response.json();
@@ -95,6 +132,36 @@ export default function RegisterPage() {
 
         {/* Registration Form */}
         <form onSubmit={handleSubmit} className="space-y-5">
+
+          {/* Profile Picture */}
+          <div className="flex items-center gap-4">
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt="Profile preview"
+                className="h-16 w-16 rounded-full border border-gray-200 object-cover"
+              />
+            ) : (
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 text-xs font-medium text-gray-500">
+                No Photo
+              </div>
+            )}
+            <div className="flex-1">
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Profile Picture (optional)
+              </label>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handleAvatarChange}
+                disabled={uploadingAvatar}
+                className="block w-full text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+              />
+              {uploadingAvatar && (
+                <p className="mt-1 text-xs text-blue-600">Uploading...</p>
+              )}
+            </div>
+          </div>
 
           {/* Full Name */}
           <div>
