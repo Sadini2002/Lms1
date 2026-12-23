@@ -16,6 +16,7 @@ export async function POST(request: NextRequest) {
       password,
       role,
       phone,
+      avatarUrl,
     } = body;
 
     // 2. Validate required fields
@@ -103,6 +104,12 @@ export async function POST(request: NextRequest) {
     const accountStatus =
       role === "LECTURER" ? "PENDING" : "ACTIVE";
 
+    const safeAvatarUrl =
+      typeof avatarUrl === "string" &&
+      avatarUrl.startsWith("/uploads/avatars/")
+        ? avatarUrl
+        : null;
+
     // 9. Create user and profile together
     const user = await prisma.user.create({
       data: {
@@ -118,6 +125,7 @@ export async function POST(request: NextRequest) {
               typeof phone === "string" && phone.trim()
                 ? phone.trim()
                 : null,
+            avatarUrl: safeAvatarUrl,
           },
         },
       },
@@ -131,6 +139,7 @@ export async function POST(request: NextRequest) {
           select: {
             fullName: true,
             phone: true,
+            avatarUrl: true,
           },
         },
       },
